@@ -35,10 +35,11 @@ jobs:
       - name: Build OpenCV without video components
         env:
           CMAKE_ARGS: >-
-            -DBUILD_LIST=core,imgproc,python3
+            -DBUILD_LIST=core,imgproc,imgcodecs,python3
             -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF -DWITH_MSMF=OFF
             -DWITH_AVFOUNDATION=OFF -DWITH_IPP=OFF -DWITH_ITT=OFF
             -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF
+          CMAKE_GENERATOR: ${{ runner.os == 'Windows' && 'Visual Studio 17 2022' || 'Ninja' }}
           CMAKE_BUILD_PARALLEL_LEVEL: '4'
           ENABLE_HEADLESS: '1'
         run: python -m pip install --no-build-isolation --no-binary=opencv-python-headless -r requirements-build.txt
