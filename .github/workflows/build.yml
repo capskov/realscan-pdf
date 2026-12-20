@@ -1,0 +1,40 @@
+name: Build and verify CLI
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2025
+            platform: windows-x64
+            binary: dist/realscan-pdf.exe
+          - runner: macos-15
+            platform: macos-arm64
+            binary: dist/realscan-pdf
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -m unittest discover -v
+      - run: python -m PyInstaller --clean --noconfirm --onefile --name realscan-pdf realscan_pdf.py
+      - run: python tools/smoke_binary.py "${{ matrix.binary }}"
+      - run: python tools/package.py "realscan-pdf-${{ matrix.platform }}" "${{ matrix.binary }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: realscan-pdf-${{ matrix.platform }}
+          path: release/*
+          if-no-files-found: error

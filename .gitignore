@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.DS_Store
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.zip
+/build/
+/dist/
+/release/
+*.spec
+
+!/examples/*.pdf
+!/examples/*.png

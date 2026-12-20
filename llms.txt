@@ -1,0 +1,9 @@
+# realscan-pdf
+
+> Offline PDF scan simulator with two deterministic presets: directional toner grain and optical scan sampling. 保留原幅面的本地 PDF 仿扫描工具。
+
+- [English README](https://github.com/capskov/realscan-pdf/blob/main/README.md)
+- [中文 README](https://github.com/capskov/realscan-pdf/blob/main/README.zh-CN.md)
+- [Agent CLI quick start](https://github.com/capskov/realscan-pdf/blob/main/AGENTS.md)
+- [Before/after files](https://github.com/capskov/realscan-pdf/tree/main/examples)
+- [Design and roadmap](https://github.com/capskov/realscan-pdf/blob/main/docs/ROADMAP.md)
