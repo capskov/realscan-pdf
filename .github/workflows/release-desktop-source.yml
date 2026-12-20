@@ -1,0 +1,54 @@
+name: Verify and publish desktop source
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-desktop-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-gui.txt
+      - run: python -m unittest discover -v
+      - run: python realscan_gui.py --help
+  publish:
+    if: github.repository == 'capskov/realscan-pdf' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish a versioned source release without replacing the CLI release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=v0.1.1
+          if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; not overwriting it."
+            exit 0
+          fi
+          cat > notes.md <<'EOF'
+          Desktop source release / 桌面版源码发布
+
+          - Larger adjustable detail preview, opened at 1200% on a dark stroke; compact page navigator.
+          - Total export-time estimate after preview, live per-page progress, remaining time and a separate save state.
+          - Two existing scan styles, with no change to their PDF image processing.
+          - 可调的 1200% 局部对比；预览后估算整册耗时；导出逐页显示进度和剩余时间。
+          - [Desktop setup / 桌面使用说明](https://github.com/capskov/realscan-pdf/blob/v0.1.1/docs/DESKTOP.md)
+          
+          This release contains source archives, not standalone GUI installers. The CLI remains compatible.
+          本版提供源码包，不是独立 GUI 安装包，原 CLI 仍可使用。
+          EOF
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'v0.1.1 · Desktop preview and export progress' --notes-file notes.md

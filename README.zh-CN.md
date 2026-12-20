@@ -48,3 +48,7 @@ python realscan_pdf.py 原稿.pdf 输出.pdf --preset directional-200
 [![同一份汉字和数字原稿，两个开源工具的实跑局部，1200%](examples/oss-1200.png)](examples/oss-1200.png)
 
 从同一组矢量样张实际运行 [scan-simulator](https://github.com/s1mb1o/scan-simulator) 的 `scan-clean`（只关闭旋转，以对齐裁切）和 [Augraphy](https://github.com/sparkfish/augraphy) 的 `InkBleed`。这只展示具体预设和算子的输出，不代表两款工具调到最佳后的效果。[复现参数](examples/README.md#open-source-reference-runs--开源对照复现)。
+
+### 桌面版
+
+支持 1200% 可调局部预览、整册导出耗时估算和逐页进度。见[桌面版使用说明](docs/DESKTOP.md)。

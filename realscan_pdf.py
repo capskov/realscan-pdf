@@ -140,7 +140,7 @@ def style(image, profile, mode, seed, protected=(), dpi=300, edge_dpi=200):
     return Image.fromarray(out)
 
 
-def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None):
+def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None, *, progress=None):
     if mode == "scan-optics" and refs:
         raise ValueError("Reference calibration is not available for scan-optics")
     if mode == "scan-optics":
@@ -159,6 +159,7 @@ def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None):
     with pymupdf.open(src) as original,pymupdf.open() as output:
         if not original.is_pdf or original.needs_pass or len(original)==0:
             raise ValueError("Use a readable, nonempty PDF")
+        total = len(original)
         for i,page in enumerate(original,1):
             if page.rect.width*page.rect.height*(dpi/72)**2>45_000_000:
                 raise ValueError("Page exceeds the raster pixel limit; lower DPI")
@@ -186,6 +187,8 @@ def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None):
             processed.save(image,format="PNG",compress_level=5)
             result=output.new_page(width=page.rect.width,height=page.rect.height)
             result.insert_image(result.rect,stream=image.getvalue(),keep_proportion=False)
+            if progress is not None:
+                progress(i,total)
         output.set_metadata({"title":"Appearance-matched viewing copy","producer":f"realscan-pdf {__version__}","subject":"Digitally processed PDF; not a physical scan"})
         output.save(dst,deflate=True)
     return references

@@ -65,3 +65,7 @@ The Actions workflow builds and smoke-tests Apple silicon and Windows x64 packag
 [![Same glyphs at 1200% from real runs of two open-source tools](examples/oss-1200.png)](examples/oss-1200.png)
 
 Actual runs of [scan-simulator](https://github.com/s1mb1o/scan-simulator) (`scan-clean`, rotation disabled only to align the crop) and [Augraphy](https://github.com/sparkfish/augraphy) (`InkBleed`). These illustrate one preset and one augmentation, not the best achievable result from either toolkit. [Reproduction notes](examples/README.md#open-source-reference-runs--开源对照复现).
+
+### Desktop app
+
+For adjustable 1200% detail, export time estimates, and per-page progress, see the [desktop setup guide](docs/DESKTOP.md).
