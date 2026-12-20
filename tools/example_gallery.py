@@ -13,6 +13,8 @@ def image(doc, page_dpi, clip=None):
     return Image.frombytes("RGB", (p.width, p.height), p.samples)
 
 
+hero_rows = []
+
 for lang, target in (("en", "Physical Print"), ("zh", "东环路雨污")):
     files = [ROOT / f"input-{lang}.pdf"] + [ROOT / f"style-{n}-{lang}.pdf" for n in (1, 2)]
     with pymupdf.open(files[0]) as a:
@@ -63,12 +65,30 @@ for lang, target in (("en", "Physical Print"), ("zh", "东环路雨污")):
     header = ImageFont.load_default(29)
     sub = ImageFont.load_default(23)
     dd.text((24, 14), "1200% EDGE DETAIL  /  SAME PDF COORDINATES", font=header, fill="#1a2b40")
+    outputs = []
     for i, (path, label) in enumerate(zip(files, LABELS)):
         pos = 24 + i * 730
         dd.text((pos, 60), label, font=sub, fill="#324c68")
         with pymupdf.open(path) as d:
             z = image(d, 300, rect)
         panel = z.resize((z.width * 12, z.height * 12), Image.Resampling.NEAREST)
+        if i:
+            outputs.append(panel)
         panels.paste(panel, (pos, 100))
         dd.rectangle((pos-1,99,pos+panel.width,100+panel.height),outline="#cdd8e4",width=2)
     panels.save(ROOT / f"edge-1200-{lang}.png", optimize=True)
+
+    hero_rows.append((lang, outputs))
+
+hero = Image.new("RGB", (1465, 1328), "#edf1f5")
+draw = ImageDraw.Draw(hero)
+draw.text((26, 18), "REALSCAN-PDF  /  ACTUAL OUTPUT AT 1200%", font=header, fill="#1a2b40")
+for row, (lang, outputs) in enumerate(hero_rows):
+    y = 100 + row * 615
+    draw.text((26, y-34), "ENGLISH / NUMERAL EDGE" if lang == "en" else "CHINESE / STROKE CORNER", font=sub, fill="#324c68")
+    for col, panel in enumerate(outputs):
+        x = 26 + col * 716
+        draw.text((x, y+3), LABELS[col+1], font=sub, fill="#1a2b40")
+        hero.paste(panel, (x, y+31))
+        draw.rectangle((x-1, y+30, x+panel.width, y+31+panel.height), outline="#cdd8e4", width=2)
+hero.save(ROOT / "realscan-1200.png", optimize=True)

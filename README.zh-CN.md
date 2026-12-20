@@ -1,14 +1,16 @@
 # realscan-pdf
 
+[English](README.md)
+
 **模拟一张干净的 PDF 如何变成扫描件，而不是让它看起来像旧纸。**
 
+## 1200%：先看本项目的实际转换效果
+
+[![realscan-pdf 实际输出：英文数字弧线与汉字笔画转角，两种风格 1200% 对照](examples/realscan-1200.png)](examples/realscan-1200.png)
+
+上下分别是英文数字弧线和汉字转角，左右分别是风格一、二。四格都来自程序实际输出，不是示意图。按同一 300 dpi 基准最近邻放大 12 倍，点击看原尺寸。[与矢量原稿对照：英文](examples/edge-1200-en.png) · [中文](examples/edge-1200-zh.png)。
+
 受激光打印和扫描采样启发的本地 PDF 成像工具。整页看，纸底依然干净；放大看，变化发生在墨迹里：有方向的细墨纹、略深的笔画内沿，以及曲线和斜线边缘的柔和采样台阶。不把页面染黄，也不靠全页模糊。
-
-## 1200%：放大看一个汉字的笔画边缘
-
-[![原始矢量 PDF 与两种风格的笔画边缘，1200% 对照](examples/edge-1200-zh.png)](examples/edge-1200-zh.png)
-
-原稿和两种转换结果按同一页面坐标、同一 300 dpi 基准取样，再最近邻放大 12 倍，不额外平滑。点击看原尺寸局部图。[英文数字局部对照](examples/edge-1200-en.png)。
 
 [设计原理、已实现效果与扩展路线](docs/ROADMAP.md)
 
@@ -40,3 +42,9 @@ python realscan_pdf.py 原稿.pdf 输出.pdf --preset directional-200
 - `--reference 图片`：仅用于具备固定标题和纸边位置的样本，提取色调统计，不复制参考内容；不适合任意版式自动校准。
 
 输出是数字处理的副本，不是真实扫描件。它不保留矢量编辑、文字搜索、链接、表单或 PDF 数字签名。请保留原件供存档和正式交付。
+
+## 其他开源工具实跑对照
+
+[![同一份汉字和数字原稿，两个开源工具的实跑局部，1200%](examples/oss-1200.png)](examples/oss-1200.png)
+
+从同一组矢量样张实际运行 [scan-simulator](https://github.com/s1mb1o/scan-simulator) 的 `scan-clean`（只关闭旋转，以对齐裁切）和 [Augraphy](https://github.com/sparkfish/augraphy) 的 `InkBleed`。这只展示具体预设和算子的输出，不代表两款工具调到最佳后的效果。[复现参数](examples/README.md#open-source-reference-runs--开源对照复现)。
