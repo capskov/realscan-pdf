@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - runner: windows-2025
+          - runner: windows-2022
             platform: windows-x64
             binary: dist/realscan-pdf.exe
           - runner: macos-15
@@ -35,7 +35,6 @@ jobs:
       - name: Build OpenCV without video components
         env:
           CMAKE_ARGS: >-
-            -DBUILD_LIST=core,imgproc,imgcodecs,python3
             -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF -DWITH_MSMF=OFF
             -DWITH_AVFOUNDATION=OFF -DWITH_IPP=OFF -DWITH_ITT=OFF
             -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF
