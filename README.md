@@ -69,3 +69,5 @@ Actual runs of [scan-simulator](https://github.com/s1mb1o/scan-simulator) (`scan
 ### Desktop app
 
 For adjustable 1200% detail, export time estimates, and per-page progress, see the [desktop setup guide](docs/DESKTOP.md).
+
+The desktop defaults to Quick (direct 200 DPI JPEG); Fine keeps lossless output.

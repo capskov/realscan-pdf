@@ -34,7 +34,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          version=v0.1.1
+          version=v0.1.2
           if gh release view "$version" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; not overwriting it."
             exit 0
@@ -42,13 +42,14 @@ jobs:
           cat > notes.md <<'EOF'
           Desktop source release / 桌面版源码发布
 
-          - Larger adjustable detail preview, opened at 1200% on a dark stroke; compact page navigator.
+          - Quick is selected by default: render directly at 200 DPI and embed an RGB 4:4:4 JPEG (quality 85) per page.
+          - Fine uses lossless output at the selected scan style's native DPI. The preview uses the same encoding as export.
           - Total export-time estimate after preview, live per-page progress, remaining time and a separate save state.
-          - Two existing scan styles, with no change to their PDF image processing.
-          - 可调的 1200% 局部对比；预览后估算整册耗时；导出逐页显示进度和剩余时间。
-          - [Desktop setup / 桌面使用说明](https://github.com/capskov/realscan-pdf/blob/v0.1.1/docs/DESKTOP.md)
+          - CLI supports the same compact encoding through --preset directional-200 --dpi 200 --jpeg-quality 85; the CLI default stays lossless.
+          - 默认「快速」：200 DPI 直出彩色 JPEG。「精细」无损。保留两种墨纹风格、1200% 局部和逐页进度。
+          - [Desktop setup / 桌面使用说明](https://github.com/capskov/realscan-pdf/blob/v0.1.2/docs/DESKTOP.md)
           
           This release contains source archives, not standalone GUI installers. The CLI remains compatible.
           本版提供源码包，不是独立 GUI 安装包，原 CLI 仍可使用。
           EOF
-          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'v0.1.1 · Desktop preview and export progress' --notes-file notes.md
+          gh release create "$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title 'v0.1.2 · Quick 200 DPI JPEG export' --notes-file notes.md

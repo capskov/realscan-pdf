@@ -8,7 +8,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 import pymupdf
 
-__version__ = "0.1.0"
+__version__ = "0.1.2"
 MODES = ("tone", "ink", "edge")
 PRESETS = ("directional-200", "scan-optics")
 
@@ -140,7 +140,9 @@ def style(image, profile, mode, seed, protected=(), dpi=300, edge_dpi=200):
     return Image.fromarray(out)
 
 
-def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None, *, progress=None):
+def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None, *, progress=None, jpeg_quality=None):
+    if jpeg_quality is not None and not 1 <= jpeg_quality <= 100:
+        raise ValueError("JPEG quality must be between 1 and 100")
     if mode == "scan-optics" and refs:
         raise ValueError("Reference calibration is not available for scan-optics")
     if mode == "scan-optics":
@@ -184,7 +186,11 @@ def convert(src,dst,dpi,mode,seed,refs,protect,edge_dpi=200, preset=None, *, pro
             else:
                 processed=style(raw,references,mode,seed+i,protected,dpi,edge_dpi)
             image=BytesIO()
-            processed.save(image,format="PNG",compress_level=5)
+            if jpeg_quality is None:
+                processed.save(image,format="PNG",compress_level=5)
+            else:
+                processed.save(image,format="JPEG",quality=jpeg_quality,subsampling=0,
+                               optimize=True,dpi=(dpi,dpi))
             result=output.new_page(width=page.rect.width,height=page.rect.height)
             result.insert_image(result.rect,stream=image.getvalue(),keep_proportion=False)
             if progress is not None:
@@ -199,6 +205,7 @@ def main():
     p.add_argument("input",type=Path)
     p.add_argument("output",type=Path)
     p.add_argument("--dpi",type=int,help="Output dpi (default: 200 for scan-optics; 300 otherwise)")
+    p.add_argument("--jpeg-quality",type=int,help="Embed one RGB 4:4:4 JPEG per page; omit for lossless output")
     p.add_argument("--version",action="version",version=f"realscan-pdf {__version__}")
     style_group=p.add_mutually_exclusive_group()
     style_group.add_argument("--mode",choices=MODES,help="Manual style (default: ink)")
@@ -211,10 +218,10 @@ def main():
     try:
         mode = "scan-optics" if a.preset == "scan-optics" else ("edge" if a.preset else a.mode or "ink")
         dpi = a.dpi if a.dpi is not None else (200 if mode == "scan-optics" else 300)
-        report=convert(a.input,a.output,dpi,mode,a.seed,a.reference,rectangles(a.protect),a.edge_dpi,a.preset)
+        report=convert(a.input,a.output,dpi,mode,a.seed,a.reference,rectangles(a.protect),a.edge_dpi,a.preset,jpeg_quality=a.jpeg_quality)
     except (OSError,ValueError,RuntimeError) as e:
         p.exit(2,f"realscan-pdf: {e}\n")
-    print(json.dumps({"preset":a.preset,"mode":mode,"dpi":dpi,"edge_dpi":a.edge_dpi if mode == "edge" else None,"calibration":report},ensure_ascii=False))
+    print(json.dumps({"preset":a.preset,"mode":mode,"dpi":dpi,"edge_dpi":a.edge_dpi if mode == "edge" else None,"calibration":report,"jpeg_quality":a.jpeg_quality},ensure_ascii=False))
 
 
 if __name__=="__main__":

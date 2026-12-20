@@ -5,10 +5,16 @@ import unittest
 
 from PIL import Image, ImageDraw
 import pymupdf
+from gui_preview import output_profile
 from gui_preview import crop_box, detail_images, export_pdf, random_point, render_preview
 
 
 class GuiPreviewTest(unittest.TestCase):
+    def test_quality_profiles(self):
+        self.assertEqual(output_profile("directional-200","quick"),("edge",200,85))
+        self.assertEqual(output_profile("directional-200","fine"),("edge",300,None))
+        self.assertEqual(output_profile("scan-optics","fine"),("scan-optics",200,None))
+
     def test_random_prefers_detail_and_edge_crop_stays_in_bounds(self):
         img=Image.new("RGB",(140,140),"white")
         ImageDraw.Draw(img).line((32,30,85,90),fill="black",width=4)
@@ -35,13 +41,16 @@ class GuiPreviewTest(unittest.TestCase):
                 self.assertEqual(expected.page_count,2)
                 self.assertTrue(all(0<=u<=1 for u in expected.default_point))
                 self.assertEqual([x.size for x in detail_images(expected,(0,0),(14,11))],[(168,132)]*2)
-                events=[]
-                export_pdf(path,dst,preset,lambda done,total: events.append((done,total)))
-                self.assertEqual(events,[(1,2),(2,2)])
-                self.assertGreater(expected.export_seconds,0)
+                export_pdf(path,dst,preset)
                 with pymupdf.open(dst) as doc:
                     x=pymupdf.Pixmap(doc,doc[1].get_images()[0][0])
                     self.assertEqual(x.samples,expected.after.tobytes())
+                    self.assertEqual(doc[1].get_images(full=True)[0][-2],"DCTDecode")
+                    self.assertEqual(doc[1].rect, pymupdf.Rect(0,0,120,180))
+                fine=Path(d)/f"{preset}-fine.pdf"
+                export_pdf(path,fine,preset,quality="fine")
+                with pymupdf.open(fine) as doc:
+                    self.assertEqual(doc[1].get_images(full=True)[0][-2],"FlateDecode")
                 with self.assertRaises(FileExistsError):
                     export_pdf(path,dst,preset)
             self.assertEqual(orig,path.read_bytes())

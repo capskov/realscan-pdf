@@ -29,6 +29,7 @@ try:
             p.insert_text((50,80),"GUI smoke 2026",fontsize=24)
             doc.new_page(width=330,height=225).insert_text((50,80),"Page two",fontsize=24)
             doc.save(input_pdf)
+        assert app.quality.get()=="quick" and "200 DPI" in app.quality_note.cget("text")
         app.load(input_pdf)
         wait(root,app)
         assert app.data is not None, app.status.cget("text")
@@ -57,6 +58,12 @@ try:
         # Check main detail columns consume more width than the page navigator.
         assert sum(w.winfo_width() for w in app.detail_widgets) > app.page_view.winfo_width()*2
         assert sum(w.winfo_width() for w in app.popup_detail) > app.popup_views[0].winfo_width()*2
+        app.quality_buttons[1].invoke()
+        wait(root,app)
+        assert app.quality.get()=="fine" and "300 DPI" in app.quality_note.cget("text")
+        app.quality_buttons[0].invoke()
+        wait(root,app)
+        assert app.quality.get()=="quick"
         app.style.current(1)
         app.refresh()
         wait(root,app)
@@ -72,6 +79,7 @@ try:
         assert "Done" in app.progress_text.cget("text")
         with pymupdf.open(dst) as output:
             assert len(output)==2
+            assert all(p.get_images(full=True)[0][-2]=="DCTDecode" for p in output)
         print(f"Desktop smoke test passed, drag/drop {'enabled' if drop else 'unavailable'}")
 finally:
     root.destroy()

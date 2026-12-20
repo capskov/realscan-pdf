@@ -52,3 +52,5 @@ python realscan_pdf.py 原稿.pdf 输出.pdf --preset directional-200
 ### 桌面版
 
 支持 1200% 可调局部预览、整册导出耗时估算和逐页进度。见[桌面版使用说明](docs/DESKTOP.md)。
+
+桌面版默认「快速」200 DPI 直出彩色 JPEG；「精细」保留无损。

@@ -13,7 +13,7 @@ import sys
 from PIL import Image
 from gui_brand import logo
 
-from gui_preview import detail_images, export_pdf, render_preview
+from gui_preview import detail_images, export_pdf, output_profile, render_preview
 
 OPTIONS = ("方向墨纹 / Directional-200", "扫描光学 / Scan Optics")
 PRESETS = ("directional-200", "scan-optics")
@@ -38,7 +38,7 @@ class App:
     def __init__(self, root, drop=False):
         self.root=root
         self.root.title("realscan-pdf")
-        self.root.geometry("1050x620")
+        self.root.geometry("1050x660")
         self.root.configure(background="#edf2f8")
         t=ttk.Style(root)
         t.theme_use("clam")
@@ -54,7 +54,8 @@ class App:
         t.configure("Status.TLabel",background="#dce7f3",foreground="#243c60")
         self.icon=photo_image(logo(64),root)
         self.root.iconphoto(True,self.icon)
-        self.root.minsize(760,490)
+        self.root.minsize(760,530)
+        self.quality=tk.StringVar(root,value="quick")
         self.zoom=tk.StringVar(root,value="1200%")
         self.draw_job=None
         self.root.protocol("WM_DELETE_WINDOW",self.close)
@@ -84,12 +85,27 @@ class App:
         self.open_button.pack(side="left")
         self.style=ttk.Combobox(bar,values=OPTIONS,state="readonly",width=26)
         self.style.current(0)
-        self.style.bind("<<ComboboxSelected>>",lambda _:self.refresh())
+        self.style.bind("<<ComboboxSelected>>",lambda _:self.update_quality())
         self.style.pack(side="left",padx=8)
         self.preview_button=ttk.Button(bar,text="预览 / Preview",command=self.show_popup,state="disabled")
         self.preview_button.pack(side="right",padx=5)
         self.export_button=ttk.Button(bar,text="导出 / Export…",style="Accent.TButton",command=self.choose_export,state="disabled")
         self.export_button.pack(side="right")
+        modebar=ttk.Frame(root,padding=(10,0,10,6))
+        modebar.pack(fill="x")
+        t.configure("Quality.Toolbutton",padding=(17,9),font=("Segoe UI" if sys.platform=="win32" else "Helvetica",12,"bold"),
+                    background="#dce7f3",foreground="#253956")
+        t.map("Quality.Toolbutton",background=[("disabled","#eaedf2"),("selected","#245bca"),("active","#c4d7f7")],
+              foreground=[("disabled","#74819a"),("selected","#ffffff")])
+        self.quality_buttons=[]
+        for value,label in (("quick","快速 / Quick"),("fine","精细 / Fine")):
+            button=ttk.Radiobutton(modebar,text=label,variable=self.quality,value=value,
+                                   command=self.update_quality,style="Quality.Toolbutton",takefocus=True)
+            button.pack(side="left",padx=(0,6))
+            self.quality_buttons.append(button)
+        self.quality_note=ttk.Label(modebar,padding=(5,0),text="")
+        self.quality_note.pack(side="left")
+        self.update_quality()
         self.filename=ttk.Label(root,text="拖入 PDF 或点「打开」 / Drop or open a PDF",padding=(10,2))
         self.filename.pack(fill="x")
         footer=ttk.Frame(root,padding=(10,5))
@@ -201,11 +217,16 @@ class App:
         self.filename.config(text=path.name)
         self.refresh()
 
+    def update_quality(self):
+        _,dpi,jpeg=output_profile(PRESETS[self.style.current()],self.quality.get())
+        self.quality_note.config(text=f"{dpi} DPI · "+("彩色 JPEG" if jpeg else "无损 / Lossless"))
+        self.refresh()
+
     def refresh(self):
         if self.src and not self.pending:
             self.progress.configure(value=0)
             self.progress_text.config(text="测算中… / Estimating…")
-            self.submit("preview",render_preview,self.src,self.page,PRESETS[self.style.current()])
+            self.submit("preview",render_preview,self.src,self.page,PRESETS[self.style.current()],self.quality.get())
             self.status.config(text="正在生成整页和局部 / Rendering page and detail…")
 
     def submit(self,kind,fn,*args):
@@ -265,6 +286,8 @@ class App:
                                (self.export_button,ready),(self.prev,ready and self.page>0),
                                (self.next,ready and self.page+1<self.data.page_count)):
             widget.config(state="normal" if enabled else "disabled")
+        for button in self.quality_buttons:
+            button.state(["disabled"] if self.pending else ["!disabled"])
         self.style.config(state="disabled" if self.pending else "readonly")
         self.pagenum.config(text=f"{self.page+1} / {self.data.page_count}" if self.data else "0 / 0")
 
@@ -379,7 +402,7 @@ class App:
         self.progress_text.config(text=f"0/{self.data.page_count} 页 · 约剩 / ETA {duration(self.data.export_seconds)}")
         def report(done,total):
             self.responses.put(("progress",(done,total,perf_counter()-self.export_start),None))
-        self.submit("export",export_pdf,self.src,target,PRESETS[self.style.current()],report)
+        self.submit("export",export_pdf,self.src,target,PRESETS[self.style.current()],report,self.quality.get())
         self.status.config(text="正在导出全部页 / Exporting all pages…")
 
     def close(self):

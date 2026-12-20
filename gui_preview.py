@@ -17,6 +17,16 @@ from realscan_pdf import convert
 
 PROFILES = {"directional-200": ("edge", 300), "scan-optics": ("scan-optics", 200)}
 ZOOM = 12
+QUICK_JPEG_QUALITY = 85
+
+
+def output_profile(preset, quality):
+    mode, native_dpi = PROFILES[preset]
+    if quality == "quick":
+        return mode, 200, QUICK_JPEG_QUALITY
+    if quality == "fine":
+        return mode, native_dpi, None
+    raise ValueError("Unknown export quality")
 
 
 @dataclass
@@ -80,8 +90,8 @@ def random_point(image, words=(), rng=None):
     return None
 
 
-def render_preview(path, page_index, preset):
-    mode, dpi = PROFILES[preset]
+def render_preview(path, page_index, preset, quality="quick"):
+    mode, dpi, jpeg = output_profile(preset,quality)
     with TemporaryDirectory(prefix="realscan-preview-") as work:
         one, result = (Path(work)/n for n in ("input.pdf", "output.pdf"))
         with pymupdf.open(path) as src, pymupdf.open() as page_doc:
@@ -101,7 +111,7 @@ def render_preview(path, page_index, preset):
             page_doc.save(one)
         # CLI uses seed + 1-based page number. Compensate for the single-page copy.
         start=perf_counter()
-        convert(one, result, dpi, mode, 41+page_index, [], {}, 200, preset)
+        convert(one, result, dpi, mode, 41+page_index, [], {}, 200, preset,jpeg_quality=jpeg)
         seconds=perf_counter()-start
         with pymupdf.open(one) as doc, pymupdf.open(result) as output:
             p = doc[0].get_pixmap(dpi=dpi, colorspace=pymupdf.csRGB, alpha=False, annots=True)
@@ -131,15 +141,15 @@ def detail_images(preview, point, pixels=(17, 14), zoom=ZOOM):
             for im in (preview.before,preview.after)]
 
 
-def export_pdf(path,target,preset,progress=None):
+def export_pdf(path,target,preset,progress=None,quality="quick"):
     """Publish a complete result to a new path; never replace an existing file."""
     target=Path(target)
     if target.exists() or target.resolve()==Path(path).resolve():
         raise FileExistsError("请选择一个新文件名 / Choose a new output filename")
-    mode,dpi=PROFILES[preset]
+    mode,dpi,jpeg=output_profile(preset,quality)
     with TemporaryDirectory(prefix=".realscan-export-",dir=target.parent) as temp:
         candidate=Path(temp)/"result.pdf"
-        convert(path,candidate,dpi,mode,41,[],{},200,preset,progress=progress)
+        convert(path,candidate,dpi,mode,41,[],{},200,preset,progress=progress,jpeg_quality=jpeg)
         try:
             os.link(candidate,target)
         except OSError as exc:
