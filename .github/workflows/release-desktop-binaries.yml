@@ -1,0 +1,126 @@
+name: Build v0.1.2 desktop downloads
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-desktop-binaries.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-2022
+            platform: windows-x64
+          - runner: macos-15
+            platform: macos-arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm only the build recipe changed
+        run: git diff --exit-code v0.1.2 HEAD -- realscan_pdf.py realscan_gui.py scan_optics.py gui_preview.py gui_brand.py requirements.txt requirements-build.txt requirements-gui.txt
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Pin OpenCV build tools
+        run: python -m pip install 'scikit-build==0.18.1' 'setuptools==80.9.0' 'wheel==0.45.1' 'cmake==3.31.6' 'ninja==1.11.1.3' 'numpy==2.0.2'
+      - name: Prepare Windows OpenCV source without FFmpeg packaging assumption
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -eu
+          python -m pip download --no-deps --no-build-isolation --no-binary=:all: -d opencv-dist opencv-python-headless==4.12.0.88
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          archive, = Path('opencv-dist').glob('*.tar.gz')
+          shutil.unpack_archive(str(archive), 'opencv-dist', filter='data')
+          setup, = Path('opencv-dist').glob('*/setup.py')
+          src = setup.read_text(encoding='utf-8')
+          lines = src.splitlines(keepends=True)
+          hits = [i for i, line in enumerate(lines) if 'bin/opencv_videoio_ffmpeg' in line]
+          if len(hits) != 1:
+              raise RuntimeError('Unexpected OpenCV setup layout')
+          i = hits[0]+1
+          if lines[i].strip() != 'if os.name == "nt"':
+              raise RuntimeError('Unexpected FFmpeg copy condition')
+          lines[i] = lines[i].replace('if os.name == "nt"', 'if os.name == "nt" and os.getenv("REALSCAN_NO_FFMPEG") != "1"')
+          setup.write_text(''.join(lines),encoding='utf-8')
+          PY
+      - name: Build OpenCV without video components
+        env:
+          CMAKE_ARGS: >-
+            -DWITH_FFMPEG=OFF -DWITH_GSTREAMER=OFF -DWITH_MSMF=OFF
+            -DWITH_AVFOUNDATION=OFF -DWITH_IPP=OFF -DWITH_ITT=OFF
+            -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF
+          CMAKE_GENERATOR: ${{ runner.os == 'Windows' && 'Visual Studio 17 2022' || 'Ninja' }}
+          CMAKE_BUILD_PARALLEL_LEVEL: '4'
+          ENABLE_HEADLESS: '1'
+          REALSCAN_NO_FFMPEG: '1'
+        shell: bash
+        run: |
+          set -eu
+          if [ "${{ runner.os }}" = Windows ]; then
+            python -m pip install --no-build-isolation --no-deps ./opencv-dist/*/
+            python -m pip install -r requirements-build.txt
+          else
+            python -m pip install --no-build-isolation --no-binary=opencv-python-headless -r requirements-build.txt
+          fi
+      - run: python -m pip install -r requirements-gui.txt
+      - run: python tools/release_notices.py
+      - name: Build and validate the desktop bundle
+        env:
+          REALSCAN_PLATFORM: ${{ matrix.platform }}
+        run: python tools/build_desktop_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: release/*.zip*
+          if-no-files-found: error
+  publish:
+    if: github.repository == 'capskov/realscan-pdf' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: dist-release
+      - name: Fetch and verify exact corresponding source
+        run: |
+          curl -fsSL --retry 2 'https://files.pythonhosted.org/packages/8d/9a/e0a4e92a85fc17be7c54afdbb113f0ade2a8bca49856d510e28bd249e462/pymupdf-1.26.5.tar.gz' -o pymupdf-1.26.5.tar.gz
+          curl -fsSL --retry 2 'https://mupdf.com/downloads/archive/mupdf-1.26.10-source.tar.gz' -o mupdf-1.26.10-source.tar.gz
+          printf '%s\n' '8ef335e07f648492df240f2247854d0e7c0467afb9c4dc2376ec30978ec158c3  pymupdf-1.26.5.tar.gz' '1653f35bd8fbd970f05523efdc7f86e41e9728e2564a3295296e03cf59a51437  mupdf-1.26.10-source.tar.gz' > corresponding-source.sha256
+          sha256sum -c corresponding-source.sha256
+      - name: Verify and publish open-and-run downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          (cd dist-release && sha256sum -c ./*.zip.sha256)
+          git archive --format=zip --output=desktop-build-source-v0.1.2.zip HEAD
+          sha256sum desktop-build-source-v0.1.2.zip > desktop-build-source-v0.1.2.zip.sha256
+          gh release upload v0.1.2 --repo "$GITHUB_REPOSITORY" dist-release/*.zip* desktop-build-source-v0.1.2.zip* pymupdf-1.26.5.tar.gz mupdf-1.26.10-source.tar.gz corresponding-source.sha256
+          cat > notes.md <<'EOF'
+          ## Desktop downloads / 桌面版下载
+          - **Windows x64:** Download the Windows ZIP, extract the entire folder, then open `RealScanPDF.exe`. / 完整解压后双击，保留配套文件夹。
+          - **Apple silicon macOS:** Download the macOS ARM64 ZIP, extract and open `RealScanPDF.app`. / 适用于 Apple 芯片，不是 Intel 版。
+          - These builds are not notarized or Windows publisher-signed. Your system may show its usual unsigned-download warning. / 未公证或签署 Windows 发布者证书，系统可能出现提示。
+          
+          Quick is selected by default: 200 DPI direct JPEG. Fine keeps lossless output. Both styles, adjustable 1200% preview and export progress are included.
+          默认「快速」以 200 DPI 直出 JPEG；「精细」保留无损。支持两种墨纹、可调 1200% 预览和逐页进度。
+          
+          Checksums and corresponding source are listed below. [Usage / 使用说明](https://github.com/capskov/realscan-pdf/blob/v0.1.2/docs/DESKTOP.md)
+          EOF
+          gh release edit v0.1.2 --repo "$GITHUB_REPOSITORY" --notes-file notes.md
