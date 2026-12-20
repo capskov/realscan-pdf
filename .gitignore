@@ -13,3 +13,5 @@ __pycache__/
 
 !/examples/*.pdf
 !/examples/*.png
+
+/release-notices/

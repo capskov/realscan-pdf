@@ -20,6 +20,9 @@ with ZipFile(out, "w", ZIP_DEFLATED) as z:
         if item.suffix in (".pdf", ".png", ".md"):
             z.write(item, "realscan-pdf/examples/" + item.name)
     z.write("docs/ROADMAP.md", "realscan-pdf/docs/ROADMAP.md")
+    for item in sorted(Path("release-notices").rglob("*")):
+        if item.is_file():
+            z.write(item, "realscan-pdf/" + item.as_posix())
 for z in (out, source):
     with ZipFile(z) as archive:
         if archive.testzip() is not None:

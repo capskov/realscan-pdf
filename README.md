@@ -42,7 +42,6 @@ A release binary can be used in place of `python realscan_pdf.py`: `./realscan-p
 | `--mode tone` | Tone matching without added ink variation |
 | `--mode edge` | Manual edge styling with the general built-in palette |
 | `--preset directional-200` | Short directional ink grain and a 200 ppi sampling grid applied only around eligible stroke edges; the page still renders at 300 dpi by default |
-
 | `--preset scan-optics` | Optional, more noticeable paper texture, longer vertical grain, optical sampling, sharpening and an upper-edge shadow. Defaults to 200 dpi. |
 
 Use `--dpi` (120–450) to set the output resolution, `--edge-dpi 0` to disable edge resampling, and `--seed` for repeatable texture. `--protect PAGE:X0,Y0,X1,Y1` keeps the rendered pixels of a region unchanged (1-based page number and coordinates normalized from the top-left). For the manual and directional styles, `--reference IMAGE` calibrates only tone statistics from fixed patches on a centered-title reference. It does not transfer image content; the preset does not require a reference file.
